@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>G-Kraft-Messer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>G-Kraft</h1>
+    <div id="status" class="status" role="status">Nicht gestartet</div>
+    <button id="btnStart" class="btn primary">Start</button>
+  </header>
+
+  <main>
+    <section class="plot-wrap">
+      <canvas id="plot" aria-label="G-Kraft-Anzeige"></canvas>
+    </section>
+
+    <section class="panel">
+      <div class="values">
+        <div class="val"><div class="lbl">Längs</div><div class="num" id="vLong">0.00</div><div class="sub" id="sLong">g</div></div>
+        <div class="val"><div class="lbl">Quer</div><div class="num" id="vLat">0.00</div><div class="sub" id="sLat">g</div></div>
+        <div class="val"><div class="lbl">Gesamt</div><div class="num" id="vTot">0.00</div><div class="sub">g</div></div>
+      </div>
+
+      <div class="peaks" id="peaks">
+        <div><span>Max. Beschleunigung</span><b id="pAcc">0.00 g</b></div>
+        <div><span>Max. Bremsung</span><b id="pBrake">0.00 g</b></div>
+        <div><span>Max. links</span><b id="pLeft">0.00 g</b></div>
+        <div><span>Max. rechts</span><b id="pRight">0.00 g</b></div>
+        <div><span>Max. gesamt</span><b id="pTot">0.00 g</b></div>
+      </div>
+
+      <div class="controls">
+        <button id="btnCal" class="btn accent">Kalibrieren</button>
+        <button id="btnReset" class="btn">Spitzen zurücksetzen</button>
+        <button id="btnRec" class="btn">Aufzeichnung starten</button>
+        <button id="btnCsv" class="btn" disabled>CSV exportieren</button>
+      </div>
+      <div id="recInfo" class="hint"></div>
+
+      <details class="settings">
+        <summary>Einstellungen</summary>
+        <label class="row">Glättung
+          <select id="selSmooth">
+            <option value="0">Aus</option>
+            <option value="1">Leicht</option>
+            <option value="2" selected>Mittel</option>
+            <option value="3">Stark</option>
+          </select>
+        </label>
+        <label class="row"><input type="checkbox" id="chkInvLong"> Längs-Richtung umkehren</label>
+        <label class="row"><input type="checkbox" id="chkInvLat"> Quer-Richtung umkehren</label>
+        <p class="hint">Kalibrieren: Auto steht still, Handy bleibt in der Halterung. Danach Handy nicht mehr drehen. Zeigt die App beim Beschleunigen Minus, „Längs-Richtung umkehren“ einschalten; zeigt sie in der Linkskurve „links“, „Quer-Richtung umkehren“ einschalten.</p>
+      </details>
+    </section>
+  </main>
+
+  <div id="overlay" class="overlay">
+    <div class="card">
+      <p id="overlayText">Tippe auf „Start“, um die Sensoren zu aktivieren. Lege das Handy in die Halterung und tippe bei stehendem Auto auf „Kalibrieren“.</p>
+      <button id="btnOverlayStart" class="btn primary big">Start</button>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

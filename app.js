@@ -1,0 +1,366 @@
+/* G-Kraft-Messer – nutzt die DeviceMotion-API (Beschleunigungssensor inkl. Schwerkraft) */
+(function () {
+  'use strict';
+  const G = 9.80665;
+  const $ = (id) => document.getElementById(id);
+  const TAU = [0, 0.08, 0.2, 0.45]; // Glättung: Aus, Leicht, Mittel, Stark (Zeitkonstante in s)
+
+  const state = {
+    running: false,
+    gotEvent: false,
+    samples: [],            // letzte Rohwerte für Kalibrierung
+    calib: null,            // { up:[x,y,z], fwd:[x,y,z], right:[x,y,z] }
+    calibrating: null,      // { until, buf:[] }
+    filt: null,             // geglätteter Beschleunigungsvektor
+    lastT: 0,
+    long: 0, lat: 0, tot: 0,
+    peaks: { acc: 0, brake: 0, left: 0, right: 0, tot: 0 },
+    trail: [],
+    recording: false,
+    rec: [],
+    recStart: 0,
+    wakeLock: null,
+    settings: { smooth: 2, invLong: false, invLat: false }
+  };
+
+  // ---------- Hilfsfunktionen Vektoren ----------
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+  const normalize = (a) => { const n = norm(a); return n > 1e-9 ? [a[0] / n, a[1] / n, a[2] / n] : null; };
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  function projectOut(v, axis) { return sub(v, scale(axis, dot(v, axis))); }
+
+  // ---------- Einstellungen speichern ----------
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem('gkraft.settings') || '{}');
+      if (typeof s.smooth === 'number') state.settings.smooth = s.smooth;
+      state.settings.invLong = !!s.invLong;
+      state.settings.invLat = !!s.invLat;
+      const c = JSON.parse(localStorage.getItem('gkraft.calib') || 'null');
+      if (c && c.up && c.fwd && c.right) state.calib = c;
+    } catch (e) { /* ignorieren */ }
+  }
+  function saveSettings() {
+    try { localStorage.setItem('gkraft.settings', JSON.stringify(state.settings)); } catch (e) {}
+  }
+  function saveCalib() {
+    try { localStorage.setItem('gkraft.calib', JSON.stringify(state.calib)); } catch (e) {}
+  }
+
+  function setStatus(text, cls) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  // ---------- Kalibrierung ----------
+  // up: Richtung der Schwerkraft-Gegenkraft (nach oben), aus dem Mittelwert im Stillstand.
+  // vorwärts: Bildschirm zeigt zum Fahrer, also ist vorne ungefähr die Richtung hinter dem Display (-z),
+  // projiziert auf die waagerechte Ebene.
+  function computeCalib(avg) {
+    const up = normalize(avg);
+    if (!up) return null;
+    let fwd = projectOut([0, 0, -1], up);
+    if (norm(fwd) < 0.25) {
+      // Handy liegt flach: Oberkante des Handys (+y) als Vorwärtsrichtung nehmen
+      fwd = projectOut([0, 1, 0], up);
+      if (norm(fwd) < 0.25) fwd = projectOut([1, 0, 0], up);
+    }
+    fwd = normalize(fwd);
+    const right = normalize(cross(fwd, up));
+    return { up, fwd, right, gravity: avg.slice() };
+  }
+
+  function startCalibration() {
+    if (!state.running) { setStatus('Bitte zuerst Start drücken', 'warn'); return; }
+    state.calibrating = { until: performance.now() + 1200, buf: [] };
+    setStatus('Kalibriere … Auto muss stillstehen');
+  }
+
+  function finishCalibration() {
+    const buf = state.calibrating.buf;
+    state.calibrating = null;
+    if (buf.length < 3) { setStatus('Kalibrierung fehlgeschlagen: keine Sensordaten', 'warn'); return; }
+    const avg = [0, 1, 2].map((i) => buf.reduce((s, v) => s + v[i], 0) / buf.length);
+    const c = computeCalib(avg);
+    if (!c) { setStatus('Kalibrierung fehlgeschlagen', 'warn'); return; }
+    state.calib = c;
+    state.filt = null;
+    saveCalib();
+    resetPeaks();
+    setStatus('Kalibriert – bereit', 'ok');
+  }
+
+  // ---------- Sensorwerte verarbeiten ----------
+  function onMotion(ev) {
+    let a = ev.accelerationIncludingGravity;
+    if (!a || a.x === null || a.x === undefined) {
+      // Fallback: lineare Beschleunigung ohne Schwerkraft ist nicht brauchbar für die Ausrichtung
+      return;
+    }
+    if (!state.gotEvent) {
+      state.gotEvent = true;
+      $('overlay').classList.add('hidden');
+      setStatus(state.calib ? 'Gestartet – kalibriert' : 'Gestartet – bitte kalibrieren', state.calib ? 'ok' : '');
+    }
+    const v = [a.x, a.y, a.z];
+    const now = performance.now();
+
+    if (state.calibrating) {
+      state.calibrating.buf.push(v);
+      if (now >= state.calibrating.until) finishCalibration();
+      return;
+    }
+    if (!state.calib) return;
+
+    // Lineare Beschleunigung = Messwert minus Ruhewert (Schwerkraft)
+    const lin = sub(v, state.calib.gravity);
+
+    // Tiefpass
+    const dt = state.lastT ? Math.min(0.2, (now - state.lastT) / 1000) : 0.016;
+    state.lastT = now;
+    const tau = TAU[state.settings.smooth] || 0;
+    if (!state.filt || tau === 0) state.filt = lin.slice();
+    else {
+      const alpha = 1 - Math.exp(-dt / tau);
+      state.filt = state.filt.map((f, i) => f + alpha * (lin[i] - f));
+    }
+
+    let lg = dot(state.filt, state.calib.fwd) / G;
+    let lt = dot(state.filt, state.calib.right) / G;
+    if (state.settings.invLong) lg = -lg;
+    if (state.settings.invLat) lt = -lt;
+    const tot = Math.hypot(lg, lt);
+
+    state.long = lg; state.lat = lt; state.tot = tot;
+    const p = state.peaks;
+    if (lg > p.acc) p.acc = lg;
+    if (-lg > p.brake) p.brake = -lg;
+    if (-lt > p.left) p.left = -lt;
+    if (lt > p.right) p.right = lt;
+    if (tot > p.tot) p.tot = tot;
+
+    state.trail.push({ x: lt, y: lg, t: now });
+    while (state.trail.length && now - state.trail[0].t > 2500) state.trail.shift();
+
+    if (state.recording) {
+      state.rec.push([(now - state.recStart) / 1000, lg, lt, tot]);
+      if (state.rec.length % 20 === 0) $('recInfo').textContent = 'Aufzeichnung läuft: ' + state.rec.length + ' Werte';
+    }
+  }
+
+  // ---------- Anzeige ----------
+  const fmt = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
+  function updateNumbers() {
+    $('vLong').textContent = fmt(state.long);
+    $('vLat').textContent = fmt(state.lat);
+    $('vTot').textContent = fmt(state.tot);
+    $('sLong').textContent = state.long > 0.03 ? 'g Beschleunigen' : state.long < -0.03 ? 'g Bremsen' : 'g';
+    $('sLat').textContent = state.lat > 0.03 ? 'g rechts' : state.lat < -0.03 ? 'g links' : 'g';
+    const p = state.peaks;
+    $('pAcc').textContent = fmt(p.acc) + ' g';
+    $('pBrake').textContent = fmt(p.brake) + ' g';
+    $('pLeft').textContent = fmt(p.left) + ' g';
+    $('pRight').textContent = fmt(p.right) + ' g';
+    $('pTot').textContent = fmt(p.tot) + ' g';
+  }
+
+  const canvas = $('plot');
+  const ctx = canvas.getContext('2d');
+  function draw() {
+    const wrap = canvas.parentElement;
+    const size = Math.max(120, Math.min(wrap.clientWidth, wrap.clientHeight));
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(size * dpr)) {
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+      canvas.style.width = size + 'px';
+      canvas.style.height = size + 'px';
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cx = size / 2, cy = size / 2;
+    const maxG = 1.25;
+    const R = size / 2 - 22;
+    const k = R / maxG;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#0f151c';
+    ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, Math.PI * 2); ctx.fill();
+
+    // Achsen
+    ctx.strokeStyle = '#2a3542'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+
+    // Ringe
+    ctx.font = Math.round(size / 32) + 'px system-ui, sans-serif';
+    [0.25, 0.5, 0.75, 1.0].forEach((g) => {
+      ctx.strokeStyle = g === 1.0 ? '#4a5a6c' : '#2f3b49';
+      ctx.lineWidth = g === 1.0 ? 2 : 1;
+      ctx.beginPath(); ctx.arc(cx, cy, g * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#6b7a8a';
+      ctx.fillText(g.toFixed(2).replace('.', ','), cx + 3, cy - g * k - 3);
+    });
+
+    // Beschriftung
+    ctx.fillStyle = '#8a98a8';
+    ctx.textAlign = 'center';
+    const fs = Math.round(size / 30);
+    ctx.font = fs + 'px system-ui, sans-serif';
+    ctx.fillText('Beschleunigen', cx, cy - R - 6);
+    ctx.fillText('Bremsen', cx, cy + R + fs + 2);
+    ctx.save(); ctx.translate(cx - R - 6, cy); ctx.rotate(-Math.PI / 2); ctx.fillText('links', 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(cx + R + 6, cy); ctx.rotate(Math.PI / 2); ctx.fillText('rechts', 0, 0); ctx.restore();
+    ctx.textAlign = 'start';
+
+    const toXY = (lat, lg) => {
+      let x = lat, y = lg;
+      const m = Math.hypot(x, y);
+      if (m > maxG) { x *= maxG / m; y *= maxG / m; }
+      return [cx + x * k, cy - y * k];
+    };
+
+    // Spur
+    const now = performance.now();
+    for (let i = 1; i < state.trail.length; i++) {
+      const a = state.trail[i - 1], b = state.trail[i];
+      const age = (now - b.t) / 2500;
+      const [x1, y1] = toXY(a.x, a.y), [x2, y2] = toXY(b.x, b.y);
+      ctx.strokeStyle = 'rgba(255,176,32,' + Math.max(0, 0.8 * (1 - age)).toFixed(3) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+
+    // Punkt
+    const [dx, dy] = toXY(state.lat, state.long);
+    ctx.fillStyle = state.calib ? '#ff4d4d' : '#555';
+    ctx.beginPath(); ctx.arc(dx, dy, Math.max(7, size / 40), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+    if (!state.calib && state.running) {
+      ctx.fillStyle = '#ffb020';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold ' + Math.round(size / 20) + 'px system-ui, sans-serif';
+      ctx.fillText('Bitte kalibrieren', cx, cy - size / 8);
+      ctx.textAlign = 'start';
+    }
+    updateNumbers();
+    requestAnimationFrame(draw);
+  }
+
+  function resetPeaks() {
+    state.peaks = { acc: 0, brake: 0, left: 0, right: 0, tot: 0 };
+  }
+
+  // ---------- Wake Lock ----------
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+        state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+      }
+    } catch (e) { /* z. B. Energiesparmodus */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.running) requestWakeLock();
+  });
+
+  // ---------- Start ----------
+  async function start() {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      try {
+        const res = await DeviceMotionEvent.requestPermission();
+        if (res !== 'granted') {
+          showOverlay('Der Zugriff auf die Bewegungssensoren wurde nicht erlaubt. Bitte Seite neu laden und erneut versuchen.');
+          return;
+        }
+      } catch (e) {
+        showOverlay('Die Bewegungssensoren konnten nicht aktiviert werden: ' + (e && e.message ? e.message : e));
+        return;
+      }
+    }
+    if (!('DeviceMotionEvent' in window)) {
+      showOverlay('Dieses Gerät bzw. dieser Browser liefert keine Bewegungssensordaten.');
+      return;
+    }
+    state.running = true;
+    state.gotEvent = false;
+    window.removeEventListener('devicemotion', onMotion);
+    window.addEventListener('devicemotion', onMotion);
+    requestWakeLock();
+    $('overlay').classList.add('hidden');
+    $('btnStart').textContent = 'Läuft';
+    setStatus(state.calib ? 'Gestartet – kalibriert' : 'Gestartet – bitte kalibrieren', state.calib ? 'ok' : '');
+    setTimeout(() => {
+      if (!state.gotEvent) {
+        showOverlay('Es kommen keine Sensordaten an. Bitte die Seite auf dem Handy in Chrome oder Samsung Internet öffnen (https), nicht in einer eingebetteten Ansicht. Falls ein Energiesparmodus aktiv ist, diesen ausschalten und erneut auf Start tippen.');
+        setStatus('Keine Sensordaten', 'warn');
+      }
+    }, 2000);
+  }
+
+  function showOverlay(text) {
+    $('overlayText').textContent = text;
+    $('overlay').classList.remove('hidden');
+  }
+
+  // ---------- Aufzeichnung ----------
+  function toggleRec() {
+    if (!state.recording) {
+      state.recording = true;
+      state.rec = [];
+      state.recStart = performance.now();
+      $('btnRec').textContent = 'Aufzeichnung stoppen';
+      $('btnRec').classList.add('rec');
+      $('recInfo').textContent = 'Aufzeichnung läuft';
+    } else {
+      state.recording = false;
+      $('btnRec').textContent = 'Aufzeichnung starten';
+      $('btnRec').classList.remove('rec');
+      $('recInfo').textContent = 'Aufzeichnung beendet: ' + state.rec.length + ' Werte';
+      $('btnCsv').disabled = state.rec.length === 0;
+    }
+  }
+
+  function exportCsv() {
+    if (!state.rec.length) return;
+    const lines = ['zeit;laengs_g;quer_g;gesamt_g'];
+    for (const r of state.rec) lines.push(r.map((x) => x.toFixed(3).replace('.', ',')).join(';'));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gkraft_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  }
+
+  // ---------- Initialisierung ----------
+  loadSettings();
+  $('selSmooth').value = String(state.settings.smooth);
+  $('chkInvLong').checked = state.settings.invLong;
+  $('chkInvLat').checked = state.settings.invLat;
+
+  $('btnStart').addEventListener('click', start);
+  $('btnOverlayStart').addEventListener('click', start);
+  $('btnCal').addEventListener('click', startCalibration);
+  $('btnReset').addEventListener('click', resetPeaks);
+  $('btnRec').addEventListener('click', toggleRec);
+  $('btnCsv').addEventListener('click', exportCsv);
+  $('selSmooth').addEventListener('change', (e) => { state.settings.smooth = Number(e.target.value); saveSettings(); });
+  $('chkInvLong').addEventListener('change', (e) => { state.settings.invLong = e.target.checked; saveSettings(); resetPeaks(); });
+  $('chkInvLat').addEventListener('change', (e) => { state.settings.invLat = e.target.checked; saveSettings(); resetPeaks(); });
+
+  requestAnimationFrame(draw);
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+
+  // Für Tests
+  window.__gkraft = state;
+})();
