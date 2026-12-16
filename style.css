@@ -120,3 +120,24 @@ input[type=checkbox]{width:22px;height:22px}
 @media (orientation:landscape){
   }
 .dlg-tone{margin-top:10px;width:100%}
+
+/* ===== v6: keine Kopfzeile mehr, kleiner Start-Knopf, Status nur als kurzer Hinweis ===== */
+header, .settings, #settingsDlg, .btn.gear{display:none !important}
+.btn.startbtn{background:#1b2531;border-color:#34414f;color:#c9d4e0;font-size:.85rem;padding:6px 10px}
+.btn.startbtn.running{opacity:.55}
+.toast{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;background:rgba(20,26,34,.94);border:1px solid #34414f;color:#e8eef5;border-radius:10px;padding:6px 14px;font-size:.9rem;max-width:90vw;text-align:center;pointer-events:none}
+.toast.hidden{display:none}
+.toast.warn{color:#ffb020;border-color:#7a4d00}
+.toast.ok{color:#56d364}
+main{padding-top:6px}
+@media (orientation:landscape){
+  .panel{grid-template-rows:repeat(7,auto);padding-top:calc(6px + env(safe-area-inset-top))}
+  #btnStart{grid-column:1;grid-row:4}
+  #btnCal{grid-column:1;grid-row:5}
+  #btnRec{grid-column:1;grid-row:6}
+  #btnCsv{grid-column:1;grid-row:7}
+  .pk-left{grid-row:3}
+  .pk-right{grid-row:4}
+  .pk-tot{grid-row:5}
+  #btnReset{grid-column:3;grid-row:6}
+}

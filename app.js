@@ -1,8 +1,27 @@
 /* G-Kraft-Messer – nutzt die DeviceMotion-API (Beschleunigungssensor inkl. Schwerkraft) */
 (function () {
   'use strict';
+  // Schutz gegen gemischte Versionen: Passt die Seite nicht zu dieser Programmdatei (z. B. alte Seite aus
+  // einem alten Zwischenspeicher), Zwischenspeicher leeren und einmal neu laden.
+  try {
+    const m = document.querySelector('meta[name="app-version"]');
+    if (!m || m.getAttribute('content') !== 'v6') {
+      let tried = false;
+      try { tried = sessionStorage.getItem('gkraft.reload') === '1'; } catch (e) {}
+      if (!tried) {
+        try { sessionStorage.setItem('gkraft.reload', '1'); } catch (e) {}
+        const go = () => location.replace(location.pathname + '?r=' + Date.now());
+        const jobs = [];
+        if (window.caches) jobs.push(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))));
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister()))));
+        Promise.all(jobs).then(go, go);
+      }
+      return;
+    }
+  } catch (e) { /* weiter */ }
   const G = 9.80665;
   const $ = (id) => document.getElementById(id);
+  const VERSION = 'v6';
   const TAU = [0, 0.08, 0.2, 0.45]; // Glättung: Aus, Leicht, Mittel, Stark (Zeitkonstante in s)
 
   const state = {
@@ -46,24 +65,30 @@
 
   // ---------- Einstellungen speichern ----------
   function loadSettings() {
+    // Keine Einstellungen mehr: feste Standardwerte (Glättung Mittel, keine Richtungsumkehr).
+    state.settings = { smooth: 2, invLong: false, invLat: false };
     try {
-      const s = JSON.parse(localStorage.getItem('gkraft.settings') || '{}');
-      if (typeof s.smooth === 'number') state.settings.smooth = s.smooth;
-      state.settings.invLong = !!s.invLong;
-      state.settings.invLat = !!s.invLat;
+      localStorage.removeItem('gkraft.settings');
       // Gespeicherte Kalibrierung wird bewusst NICHT übernommen: beim Start wird neu kalibriert.
       localStorage.removeItem('gkraft.calib');
     } catch (e) { /* ignorieren */ }
   }
-  function saveSettings() {
-    try { localStorage.setItem('gkraft.settings', JSON.stringify(state.settings)); } catch (e) {}
-  }
   function saveCalib() { /* nicht mehr gespeichert */ }
 
-  function setStatus(text, cls) {
-    const el = $('status');
+  let toastTimer = null;
+  const QUIET = ['Kalibriert – bereit', 'Nicht gestartet'];
+  function hideToast() {
+    const el = $('toast');
+    if (el) el.classList.add('hidden');
+  }
+  function setStatus(text, cls, sticky) {
+    const el = $('toast');
+    if (!el) return;
+    clearTimeout(toastTimer);
+    if (!text || QUIET.indexOf(text) >= 0) { hideToast(); return; }
     el.textContent = text;
-    el.className = 'status' + (cls ? ' ' + cls : '');
+    el.className = 'toast' + (cls ? ' ' + cls : '');
+    if (!sticky) toastTimer = setTimeout(hideToast, 3000);
   }
 
   // ---------- Piepton ----------
@@ -234,7 +259,7 @@
       if (!state.poseSince) state.poseSince = now;
       if (!state.poseHint && now - state.poseSince > 3000) {
         state.poseHint = true;
-        setStatus('Lage geändert – bitte neu kalibrieren', 'warn');
+        setStatus('Lage geändert – bitte neu kalibrieren', 'warn', true);
       }
     } else {
       state.poseSince = 0;
@@ -279,7 +304,7 @@
     let size;
     if (window.matchMedia("(orientation: landscape)").matches) {
       // Querformat: Scheibe so groß wie die Höhe (kleiner Rand), höchstens halbe Breite
-      size = Math.max(120, Math.floor(Math.min(window.innerHeight - 8, window.innerWidth * 0.5)));
+      size = Math.max(120, Math.floor(Math.min(window.innerHeight - 4, window.innerWidth * 0.5)));
     } else {
       size = Math.max(120, Math.min(wrap.clientWidth, wrap.clientHeight));
     }
@@ -357,26 +382,7 @@
       ctx.textAlign = 'start';
     }
     updateNumbers();
-    // Einstellungen im Querformat als Dialog (spart Platz)
-  const settingsBody = document.querySelector('.settings-body');
-  const settingsDetails = document.querySelector('.settings');
-  const dlg = $('settingsDlg');
-  function openSettings() {
-    $('settingsSlot').appendChild(settingsBody);
-    dlg.classList.remove('hidden');
-  }
-  function closeSettings() {
-    settingsDetails.appendChild(settingsBody);
-    dlg.classList.add('hidden');
-  }
-  $('btnSettings').addEventListener('click', openSettings);
-  const landscapeMq = window.matchMedia('(orientation: landscape)');
-  const onOrient = () => { if (!landscapeMq.matches && !dlg.classList.contains('hidden')) closeSettings(); };
-  if (landscapeMq.addEventListener) landscapeMq.addEventListener('change', onOrient);
-  $('btnSettingsClose').addEventListener('click', closeSettings);
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeSettings(); });
-
-  requestAnimationFrame(draw);
+    requestAnimationFrame(draw);
   }
 
   function resetPeaks() {
@@ -430,14 +436,35 @@
     window.addEventListener('devicemotion', onMotion);
     requestWakeLock();
     $('overlay').classList.add('hidden');
-    $('btnStart').textContent = 'Läuft';
-    setStatus('Gestartet – kalibriere …');
+    $('btnStart').textContent = 'Stopp';
+    $('btnStart').classList.add('running');
     setTimeout(() => {
       if (!state.gotEvent) {
         showOverlay('Es kommen keine Sensordaten an. Bitte die Seite auf dem Handy in Chrome oder Samsung Internet öffnen (https), nicht in einer eingebetteten Ansicht. Falls ein Energiesparmodus aktiv ist, diesen ausschalten und erneut auf Start tippen.');
         setStatus('Keine Sensordaten', 'warn');
       }
     }, 2000);
+  }
+
+
+  // Kleiner Knopf: nach dem Start „Stopp“. Stoppen beendet die Sensoren und setzt die Anzeige zurück.
+  function stop() {
+    state.running = false;
+    state.autoCalOnData = false;
+    state.calibrating = null;
+    window.removeEventListener('devicemotion', onMotion);
+    state.calib = null;
+    state.filt = null;
+    state.trail = [];
+    state.long = 0; state.lat = 0; state.tot = 0;
+    state.poseSince = 0; state.poseHint = false;
+    clearTimeout(state.reorientTimer);
+    if (state.recording) toggleRec();
+    if (state.wakeLock) { try { state.wakeLock.release(); } catch (e) {} state.wakeLock = null; }
+    $('btnStart').textContent = 'Start';
+    $('btnStart').classList.remove('running');
+    hideToast();
+    showOverlay('Gestoppt. Tippe bei stehendem Auto auf „Start“. Die App kalibriert sich dann automatisch.');
   }
 
   function showOverlay(text) {
@@ -465,7 +492,7 @@
 
   function exportCsv() {
     if (!state.rec.length) return;
-    const lines = ['zeit;laengs_g;quer_g;gesamt_g'];
+    const lines = ['# G-Kraft ' + VERSION, 'zeit;laengs_g;quer_g;gesamt_g'];
     for (const r of state.rec) lines.push(r.map((x) => x.toFixed(3).replace('.', ',')).join(';'));
     const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -481,21 +508,13 @@
 
   // ---------- Initialisierung ----------
   loadSettings();
-  $('selSmooth').value = String(state.settings.smooth);
-  $('chkInvLong').checked = state.settings.invLong;
-  $('chkInvLat').checked = state.settings.invLat;
 
-  $('btnStart').addEventListener('click', start);
+  $('btnStart').addEventListener('click', () => { if (state.running) stop(); else start(); });
   $('btnOverlayStart').addEventListener('click', start);
   $('btnCal').addEventListener('click', startCalibration);
   $('btnReset').addEventListener('click', resetPeaks);
   $('btnRec').addEventListener('click', toggleRec);
   $('btnCsv').addEventListener('click', exportCsv);
-  $('btnTone').addEventListener('click', () => { playBeep(); });
-  $('btnToneDlg').addEventListener('click', () => { playBeep(); });
-  $('selSmooth').addEventListener('change', (e) => { state.settings.smooth = Number(e.target.value); saveSettings(); });
-  $('chkInvLong').addEventListener('change', (e) => { state.settings.invLong = e.target.checked; saveSettings(); resetPeaks(); });
-  $('chkInvLat').addEventListener('change', (e) => { state.settings.invLat = e.target.checked; saveSettings(); resetPeaks(); });
 
   requestAnimationFrame(draw);
 
@@ -517,6 +536,9 @@
       }).catch(() => {});
     });
   }
+
+  window.__gkraftVersion = VERSION;
+  try { console.info('G-Kraft ' + VERSION); } catch (e) {}
 
   // Für Tests
   window.__gkraft = state;
