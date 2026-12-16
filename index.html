@@ -15,7 +15,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>G-Kraft <small class="ver">v4</small></h1>
+    <h1>G-Kraft <small class="ver">v5</small></h1>
     <div id="status" class="status" role="status">Nicht gestartet</div>
     <button id="btnSettings" class="btn gear" aria-label="Einstellungen" title="Einstellungen">⚙</button>
     <button id="btnStart" class="btn primary">Start</button>
@@ -28,17 +28,17 @@
 
     <section class="panel">
       <div class="values">
-        <div class="val"><div class="lbl">Längs</div><div class="num" id="vLong">0.00</div><div class="sub" id="sLong">g</div></div>
-        <div class="val"><div class="lbl">Quer</div><div class="num" id="vLat">0.00</div><div class="sub" id="sLat">g</div></div>
-        <div class="val"><div class="lbl">Gesamt</div><div class="num" id="vTot">0.00</div><div class="sub">g</div></div>
+        <div class="val v-long"><div class="lbl">Längs</div><div class="num" id="vLong">0.00</div><div class="sub" id="sLong">g</div></div>
+        <div class="val v-lat"><div class="lbl">Quer</div><div class="num" id="vLat">0.00</div><div class="sub" id="sLat">g</div></div>
+        <div class="val v-tot"><div class="lbl">Gesamt</div><div class="num" id="vTot">0.00</div><div class="sub">g</div></div>
       </div>
 
       <div class="peaks" id="peaks">
-        <div><span>Max. Beschleunigung</span><b id="pAcc">0.00 g</b></div>
-        <div><span>Max. Bremsung</span><b id="pBrake">0.00 g</b></div>
-        <div><span>Max. links</span><b id="pLeft">0.00 g</b></div>
-        <div><span>Max. rechts</span><b id="pRight">0.00 g</b></div>
-        <div><span>Max. gesamt</span><b id="pTot">0.00 g</b></div>
+        <div class="pk-acc"><span>Max. Beschleunigung</span><b id="pAcc">0.00 g</b></div>
+        <div class="pk-brake"><span>Max. Bremsung</span><b id="pBrake">0.00 g</b></div>
+        <div class="pk-left"><span>Max. links</span><b id="pLeft">0.00 g</b></div>
+        <div class="pk-right"><span>Max. rechts</span><b id="pRight">0.00 g</b></div>
+        <div class="pk-tot"><span>Max. gesamt</span><b id="pTot">0.00 g</b></div>
       </div>
 
       <div class="controls">
@@ -73,6 +73,7 @@
     <div class="card settings-card">
       <h2>Einstellungen</h2>
       <div id="settingsSlot"></div>
+      <button id="btnToneDlg" class="btn dlg-tone">Ton testen</button>
       <button id="btnSettingsClose" class="btn primary">Schließen</button>
     </div>
   </div>

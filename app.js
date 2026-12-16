@@ -276,13 +276,20 @@
   const ctx = canvas.getContext('2d');
   function draw() {
     const wrap = canvas.parentElement;
-    const size = Math.max(120, Math.min(wrap.clientWidth, wrap.clientHeight));
+    let size;
+    if (window.matchMedia("(orientation: landscape)").matches) {
+      // Querformat: Scheibe so groß wie die Höhe (kleiner Rand), höchstens halbe Breite
+      size = Math.max(120, Math.floor(Math.min(window.innerHeight - 8, window.innerWidth * 0.5)));
+    } else {
+      size = Math.max(120, Math.min(wrap.clientWidth, wrap.clientHeight));
+    }
     const dpr = window.devicePixelRatio || 1;
     if (canvas.width !== Math.round(size * dpr)) {
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
       canvas.style.width = size + 'px';
       canvas.style.height = size + 'px';
+      document.documentElement.style.setProperty('--disc', (size + 12) + 'px');
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = size / 2, cy = size / 2;
@@ -485,6 +492,7 @@
   $('btnRec').addEventListener('click', toggleRec);
   $('btnCsv').addEventListener('click', exportCsv);
   $('btnTone').addEventListener('click', () => { playBeep(); });
+  $('btnToneDlg').addEventListener('click', () => { playBeep(); });
   $('selSmooth').addEventListener('change', (e) => { state.settings.smooth = Number(e.target.value); saveSettings(); });
   $('chkInvLong').addEventListener('change', (e) => { state.settings.invLong = e.target.checked; saveSettings(); resetPeaks(); });
   $('chkInvLat').addEventListener('change', (e) => { state.settings.invLat = e.target.checked; saveSettings(); resetPeaks(); });

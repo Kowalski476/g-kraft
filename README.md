@@ -37,4 +37,4 @@ Hinweis: Die Werte sind Messwerte des Handy-Sensors und nur zur Information geda
 
 Gehostet mit GitHub Pages (Branch `main`, Ordner `/`).
 
-Die kleine Anzeige „v4“ neben „G-Kraft“ zeigt die Version der App.
+Die kleine Anzeige „v5“ neben „G-Kraft“ zeigt die Version der App.
