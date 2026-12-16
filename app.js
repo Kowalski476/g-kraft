@@ -26,8 +26,8 @@
   };
   let audioCtx = null;
   let beepEnd = 0;          // Zeitpunkt (Audio-Uhr), bis zu dem ein Piepton läuft
-  const BEEP_ON = 0.30;     // Piepton ab |quer| >= 0,30 g
-  const BEEP_REARM = 0.25;  // erst wieder bereit, wenn |quer| < 0,25 g
+  const BEEP_ON = 0.31;     // Piepton ab |quer| >= 0,31 g
+  const BEEP_REARM = 0.26;  // erst wieder bereit, wenn |quer| < 0,26 g
   const BEEP_DUR = 1.0;     // Dauer in Sekunden
 
   // ---------- Hilfsfunktionen Vektoren ----------
@@ -298,7 +298,26 @@
       ctx.textAlign = 'start';
     }
     updateNumbers();
-    requestAnimationFrame(draw);
+    // Einstellungen im Querformat als Dialog (spart Platz)
+  const settingsBody = document.querySelector('.settings-body');
+  const settingsDetails = document.querySelector('.settings');
+  const dlg = $('settingsDlg');
+  function openSettings() {
+    $('settingsSlot').appendChild(settingsBody);
+    dlg.classList.remove('hidden');
+  }
+  function closeSettings() {
+    settingsDetails.appendChild(settingsBody);
+    dlg.classList.add('hidden');
+  }
+  $('btnSettings').addEventListener('click', openSettings);
+  const landscapeMq = window.matchMedia('(orientation: landscape)');
+  const onOrient = () => { if (!landscapeMq.matches && !dlg.classList.contains('hidden')) closeSettings(); };
+  if (landscapeMq.addEventListener) landscapeMq.addEventListener('change', onOrient);
+  $('btnSettingsClose').addEventListener('click', closeSettings);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeSettings(); });
+
+  requestAnimationFrame(draw);
   }
 
   function resetPeaks() {
@@ -321,6 +340,13 @@
   // ---------- Start ----------
   async function start() {
     unlockAudio(); // im Tipp auf „Start“, damit Android den Ton erlaubt
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        const fp = el.requestFullscreen({ navigationUI: 'hide' });
+        if (fp && fp.catch) fp.catch(() => {});
+      }
+    } catch (e) { /* Vollbild nicht möglich */ }
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       try {
         const res = await DeviceMotionEvent.requestPermission();

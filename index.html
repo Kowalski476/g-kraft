@@ -17,6 +17,7 @@
   <header>
     <h1>G-Kraft</h1>
     <div id="status" class="status" role="status">Nicht gestartet</div>
+    <button id="btnSettings" class="btn gear" aria-label="Einstellungen" title="Einstellungen">⚙</button>
     <button id="btnStart" class="btn primary">Start</button>
   </header>
 
@@ -49,8 +50,9 @@
       </div>
       <div id="recInfo" class="hint"></div>
 
-      <details class="settings">
+      <details class="settings portrait-only">
         <summary>Einstellungen</summary>
+        <div class="settings-body">
         <label class="row">Glättung
           <select id="selSmooth">
             <option value="0">Aus</option>
@@ -62,9 +64,18 @@
         <label class="row"><input type="checkbox" id="chkInvLong"> Längs-Richtung umkehren</label>
         <label class="row"><input type="checkbox" id="chkInvLat"> Quer-Richtung umkehren</label>
         <p class="hint">Kalibrieren: Auto steht still, Handy bleibt in der Halterung. Danach Handy nicht mehr drehen. Zeigt die App beim Beschleunigen Minus, „Längs-Richtung umkehren“ einschalten; zeigt sie in der Linkskurve „links“, „Quer-Richtung umkehren“ einschalten.</p>
+        </div>
       </details>
     </section>
   </main>
+
+  <div id="settingsDlg" class="overlay hidden" role="dialog" aria-label="Einstellungen">
+    <div class="card settings-card">
+      <h2>Einstellungen</h2>
+      <div id="settingsSlot"></div>
+      <button id="btnSettingsClose" class="btn primary">Schließen</button>
+    </div>
+  </div>
 
   <div id="overlay" class="overlay">
     <div class="card">

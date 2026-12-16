@@ -39,10 +39,46 @@ input[type=checkbox]{width:22px;height:22px}
 .overlay.hidden{display:none}
 .card{background:var(--panel);border-radius:14px;padding:20px;max-width:420px;text-align:center}
 .card p{font-size:1.05rem;line-height:1.4}
+/* Einstellungen */
+.btn.gear{display:none;background:#222c38;border-color:#34414f;padding:6px 10px;font-size:1.2rem;line-height:1}
+.settings-card{text-align:left;max-height:94vh;max-height:94dvh;overflow:auto;padding:14px 18px}
+.settings-card h2{margin:0 0 6px;font-size:1.2rem;color:var(--acc)}
+.settings-card .btn{margin-top:10px;width:100%}
+#recInfo:empty{display:none}
+
 @media (orientation:landscape){
-  main{flex-direction:row}
-  .plot-wrap{flex:1 1 50%;min-height:0}
-  .panel{flex:1 1 50%;justify-content:center;overflow:auto}
-  .num{font-size:2rem}
-  .btn{padding:9px 8px}
+  html,body{height:100%;overflow:hidden}
+  #app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  header{padding:3px 10px;gap:8px;flex:0 0 auto}
+  header h1{font-size:1rem}
+  .btn.gear{display:inline-block}
+  header .btn.primary{padding:5px 14px}
+  main{flex-direction:row;gap:8px;padding:0 8px 6px;overflow:hidden}
+  .plot-wrap{flex:1 1 46%;min-height:0;min-width:0;height:100%;overflow:hidden}
+  .panel{flex:1 1 54%;min-width:0;min-height:0;justify-content:center;gap:5px;overflow:hidden}
+  .values{gap:5px}
+  .val{padding:3px 4px;border-radius:8px}
+  .lbl{font-size:.72rem}
+  .num{font-size:clamp(1.8rem,8.5vh,3.2rem)}
+  .sub{font-size:.7rem}
+  .peaks{grid-template-columns:repeat(3,1fr);gap:2px 8px;padding:4px 8px;font-size:clamp(.7rem,2.6vh,.9rem);border-radius:8px}
+  .peaks div{flex-direction:column;gap:0}
+  .peaks div:last-child{grid-column:auto}
+  .peaks b{font-size:1.15em}
+  .controls{grid-template-columns:repeat(3,1fr);gap:5px}
+  .controls .btn{padding:clamp(4px,1.6vh,9px) 4px;font-size:clamp(.72rem,2.7vh,.95rem);border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .settings.portrait-only{display:none}
+  #recInfo{font-size:.72rem;margin:0}
+}
+@media (orientation:landscape) and (max-height:330px){
+  .sub{display:none}
+  .num{font-size:clamp(1.5rem,8vh,2.4rem)}
+}
+@media (orientation:landscape){
+  .settings-card{display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:start}
+  .settings-card h2{grid-column:1}
+  #settingsSlot{grid-column:1}
+  .settings-card .btn{grid-column:2;grid-row:1 / span 2;margin-top:0;width:auto;align-self:center}
+  .settings-card .row{margin:6px 0}
+  .settings-card .hint{font-size:.75rem}
 }
