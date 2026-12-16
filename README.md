@@ -21,7 +21,8 @@ Die App läuft im Browser, es muss nichts aus dem Play Store installiert werden.
 4. Die Anzeige zeigt den Punkt im G-Kreis (Ringe bei 0,25 / 0,5 / 0,75 / 1,0 g) mit Spur, die großen Werte und die Spitzenwerte.
 5. **Spitzen zurücksetzen** setzt die Maximalwerte zurück.
 6. Zeigt die App beim Beschleunigen Minus, unter **Einstellungen** „Längs-Richtung umkehren“ einschalten. Zeigt sie in der Linkskurve „links“ statt „rechts“, „Quer-Richtung umkehren“ einschalten. Dort lässt sich auch die Glättung wählen (Aus / Leicht / Mittel / Stark).
-7. Optional: **Aufzeichnung starten/stoppen** und danach **CSV exportieren** (Spalten: zeit, laengs_g, quer_g, gesamt_g).
+7. **Piepton:** Sobald die Querbeschleunigung (nach links oder rechts) 0,30 g oder mehr erreicht, piept das Handy eine Sekunde lang. Der nächste Piepton kommt erst, wenn die Querbeschleunigung wieder unter 0,25 g gefallen ist. Der Piepton funktioniert erst nach dem Kalibrieren. Mit **Ton testen** hörst du, wie laut der Piepton ist; die Lautstärke stellst du mit den Lautstärketasten des Handys ein (Medienlautstärke).
+8. Optional: **Aufzeichnung starten/stoppen** und danach **CSV exportieren** (Spalten: zeit, laengs_g, quer_g, gesamt_g).
 
 Wenn nach dem Start keine Sensordaten kommen, zeigt die App eine Meldung an. Die Seite muss über https geöffnet sein (die Adresse oben ist https).
 

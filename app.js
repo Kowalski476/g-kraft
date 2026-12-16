@@ -20,8 +20,15 @@
     rec: [],
     recStart: 0,
     wakeLock: null,
-    settings: { smooth: 2, invLong: false, invLat: false }
+    settings: { smooth: 2, invLong: false, invLat: false },
+    beepArmed: true,        // Piepton bereit (Hysterese)
+    beepCount: 0            // Anzahl ausgelöster Pieptöne (auch für Tests)
   };
+  let audioCtx = null;
+  let beepEnd = 0;          // Zeitpunkt (Audio-Uhr), bis zu dem ein Piepton läuft
+  const BEEP_ON = 0.30;     // Piepton ab |quer| >= 0,30 g
+  const BEEP_REARM = 0.25;  // erst wieder bereit, wenn |quer| < 0,25 g
+  const BEEP_DUR = 1.0;     // Dauer in Sekunden
 
   // ---------- Hilfsfunktionen Vektoren ----------
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -54,6 +61,49 @@
     const el = $('status');
     el.textContent = text;
     el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  // ---------- Piepton ----------
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (e) { /* kein Ton möglich */ }
+  }
+
+  function playBeep() {
+    unlockAudio();
+    if (!audioCtx) return false;
+    const now = audioCtx.currentTime;
+    if (now < beepEnd) return false; // kein Überlappen
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 1000;
+    const fade = 0.015;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.5, now + fade);
+    gain.gain.setValueAtTime(0.5, now + BEEP_DUR - fade);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + BEEP_DUR);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + BEEP_DUR + 0.01);
+    beepEnd = now + BEEP_DUR;
+    return true;
+  }
+
+  function checkBeep(lat) {
+    const a = Math.abs(lat);
+    if (state.beepArmed && a >= BEEP_ON) {
+      state.beepArmed = false;
+      state.beepCount++;
+      playBeep();
+    } else if (!state.beepArmed && a < BEEP_REARM) {
+      state.beepArmed = true;
+    }
   }
 
   // ---------- Kalibrierung ----------
@@ -89,6 +139,7 @@
     if (!c) { setStatus('Kalibrierung fehlgeschlagen', 'warn'); return; }
     state.calib = c;
     state.filt = null;
+    state.beepArmed = true;
     saveCalib();
     resetPeaks();
     setStatus('Kalibriert – bereit', 'ok');
@@ -136,6 +187,7 @@
     const tot = Math.hypot(lg, lt);
 
     state.long = lg; state.lat = lt; state.tot = tot;
+    checkBeep(lt);
     const p = state.peaks;
     if (lg > p.acc) p.acc = lg;
     if (-lg > p.brake) p.brake = -lg;
@@ -268,6 +320,7 @@
 
   // ---------- Start ----------
   async function start() {
+    unlockAudio(); // im Tipp auf „Start“, damit Android den Ton erlaubt
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       try {
         const res = await DeviceMotionEvent.requestPermission();
@@ -351,6 +404,7 @@
   $('btnReset').addEventListener('click', resetPeaks);
   $('btnRec').addEventListener('click', toggleRec);
   $('btnCsv').addEventListener('click', exportCsv);
+  $('btnTone').addEventListener('click', () => { playBeep(); });
   $('selSmooth').addEventListener('change', (e) => { state.settings.smooth = Number(e.target.value); saveSettings(); });
   $('chkInvLong').addEventListener('change', (e) => { state.settings.invLong = e.target.checked; saveSettings(); resetPeaks(); });
   $('chkInvLat').addEventListener('change', (e) => { state.settings.invLat = e.target.checked; saveSettings(); resetPeaks(); });
