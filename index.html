@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
-<meta name="app-version" content="v6">
+<meta name="app-version" content="v7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>G-Kraft-Messer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="app">
@@ -41,6 +41,7 @@
         <button id="btnReset" class="btn">Spitzen zurücksetzen</button>
         <button id="btnRec" class="btn">Aufzeichnung starten</button>
         <button id="btnCsv" class="btn" disabled>CSV exportieren</button>
+        <div class="speed" id="speedBox"><div class="lbl">GPS</div><div class="num" id="vSpeed">–</div><div class="sub">km/h</div></div>
       </div>
       <div id="recInfo" class="hint"></div>
     </section>
@@ -55,7 +56,7 @@
     </div>
   </div>
 </div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 <script>
 /* Schutz gegen gemischte Versionen (z. B. alte Seite mit neuer Programmdatei oder umgekehrt). */
 (function () {

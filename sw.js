@@ -1,5 +1,5 @@
-const VERSION = 'v6';
-const CACHE = 'gkraft-v6';
+const VERSION = 'v7';
+const CACHE = 'gkraft-v7';
 const ASSETS = [
   './style.css?v=' + VERSION.slice(1),
   './app.js?v=' + VERSION.slice(1),

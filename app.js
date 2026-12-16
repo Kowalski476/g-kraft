@@ -5,7 +5,7 @@
   // einem alten Zwischenspeicher), Zwischenspeicher leeren und einmal neu laden.
   try {
     const m = document.querySelector('meta[name="app-version"]');
-    if (!m || m.getAttribute('content') !== 'v6') {
+    if (!m || m.getAttribute('content') !== 'v7') {
       let tried = false;
       try { tried = sessionStorage.getItem('gkraft.reload') === '1'; } catch (e) {}
       if (!tried) {
@@ -21,7 +21,7 @@
   } catch (e) { /* weiter */ }
   const G = 9.80665;
   const $ = (id) => document.getElementById(id);
-  const VERSION = 'v6';
+  const VERSION = 'v7';
   const TAU = [0, 0.08, 0.2, 0.45]; // Glättung: Aus, Leicht, Mittel, Stark (Zeitkonstante in s)
 
   const state = {
@@ -237,7 +237,7 @@
     checkPose(v, lin, now);
 
     if (state.recording) {
-      state.rec.push([(now - state.recStart) / 1000, lg, lt, tot]);
+      state.rec.push([(now - state.recStart) / 1000, lg, lt, tot, state.speedKmh]);
       if (state.rec.length % 20 === 0) $('recInfo').textContent = 'Aufzeichnung läuft: ' + state.rec.length + ' Werte';
     }
   }
@@ -389,6 +389,35 @@
     state.peaks = { acc: 0, brake: 0, left: 0, right: 0, tot: 0 };
   }
 
+
+  // ---------- GPS-Geschwindigkeit ----------
+  let geoWatch = null;
+  state.speedKmh = null;
+  function showSpeed() {
+    const el = $('vSpeed');
+    if (el) el.textContent = state.speedKmh === null ? '–' : String(state.speedKmh);
+  }
+  function startGps() {
+    stopGps();
+    if (!navigator.geolocation) { setStatus('GPS ist in diesem Browser nicht verfügbar', 'warn'); return; }
+    try {
+      geoWatch = navigator.geolocation.watchPosition((pos) => {
+        const sp = pos && pos.coords ? pos.coords.speed : null;
+        state.speedKmh = (sp === null || sp === undefined || !isFinite(sp) || sp < 0) ? null : Math.round(sp * 3.6);
+        showSpeed();
+      }, (err) => {
+        state.speedKmh = null;
+        showSpeed();
+        if (err && err.code === 1) setStatus('Standort nicht erlaubt – keine GPS-Geschwindigkeit', 'warn');
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    } catch (e) { /* GPS nicht möglich */ }
+  }
+  function stopGps() {
+    if (geoWatch !== null) { try { navigator.geolocation.clearWatch(geoWatch); } catch (e) {} geoWatch = null; }
+    state.speedKmh = null;
+    showSpeed();
+  }
+
   // ---------- Wake Lock ----------
   async function requestWakeLock() {
     try {
@@ -435,6 +464,7 @@
     window.removeEventListener('devicemotion', onMotion);
     window.addEventListener('devicemotion', onMotion);
     requestWakeLock();
+    startGps();
     $('overlay').classList.add('hidden');
     $('btnStart').textContent = 'Stopp';
     $('btnStart').classList.add('running');
@@ -453,6 +483,7 @@
     state.autoCalOnData = false;
     state.calibrating = null;
     window.removeEventListener('devicemotion', onMotion);
+    stopGps();
     state.calib = null;
     state.filt = null;
     state.trail = [];
@@ -492,8 +523,8 @@
 
   function exportCsv() {
     if (!state.rec.length) return;
-    const lines = ['# G-Kraft ' + VERSION, 'zeit;laengs_g;quer_g;gesamt_g'];
-    for (const r of state.rec) lines.push(r.map((x) => x.toFixed(3).replace('.', ',')).join(';'));
+    const lines = ['# G-Kraft ' + VERSION, 'zeit;laengs_g;quer_g;gesamt_g;speed_kmh'];
+    for (const r of state.rec) lines.push(r.slice(0, 4).map((x) => x.toFixed(3).replace('.', ',')).join(';') + ';' + (r[4] === null || r[4] === undefined ? '' : String(r[4])));
     const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const d = new Date();
