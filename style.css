@@ -82,3 +82,4 @@ input[type=checkbox]{width:22px;height:22px}
   .settings-card .row{margin:6px 0}
   .settings-card .hint{font-size:.75rem}
 }
+.ver{font-size:.65rem;color:var(--muted);font-weight:400;letter-spacing:0}

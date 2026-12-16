@@ -16,8 +16,8 @@ Die App läuft im Browser, es muss nichts aus dem Play Store installiert werden.
 ## Bedienung
 
 1. Handy in die Halterung legen (hochkant oder quer, Bildschirm zum Fahrer). Im Querformat passt alles auf einen Bildschirm.
-2. Auf **Start** tippen. Damit werden die Sensoren aktiviert, der Bildschirm bleibt an und die App wechselt nach Möglichkeit ins Vollbild.
-3. Bei **stehendem Auto** auf **Kalibrieren** tippen und das Auto ca. 1 Sekunde nicht bewegen. Danach das Handy nicht mehr in der Halterung drehen.
+2. Bei **stehendem Auto** auf **Start** tippen. Damit werden die Sensoren aktiviert, der Bildschirm bleibt an und die App wechselt nach Möglichkeit ins Vollbild. Die App kalibriert sich dabei automatisch (ca. 1 Sekunde, Handy ruhig halten).
+3. Wenn das Handy danach anders in der Halterung liegt oder der Bildschirm gedreht wurde, bei stehendem Auto auf **Kalibrieren** tippen. Nach dem Drehen des Bildschirms kalibriert sich die App auch selbst neu. Wenn sich die Lage des Handys deutlich geändert hat, zeigt die App „Lage geändert – bitte neu kalibrieren“ an.
 4. Die Anzeige zeigt den Punkt im G-Kreis (Ringe bei 0,25 / 0,5 / 0,75 / 1,0 g) mit Spur, die großen Werte und die Spitzenwerte.
 5. **Spitzen zurücksetzen** setzt die Maximalwerte zurück.
 6. Zeigt die App beim Beschleunigen Minus, unter **Einstellungen** (im Querformat über das Zahnrad ⚙ oben) „Längs-Richtung umkehren“ einschalten. Zeigt sie in der Linkskurve „links“ statt „rechts“, „Quer-Richtung umkehren“ einschalten. Dort lässt sich auch die Glättung wählen (Aus / Leicht / Mittel / Stark).
@@ -36,3 +36,5 @@ Hinweis: Die Werte sind Messwerte des Handy-Sensors und nur zur Information geda
 - `.nojekyll` – für GitHub Pages
 
 Gehostet mit GitHub Pages (Branch `main`, Ordner `/`).
+
+Die kleine Anzeige „v4“ neben „G-Kraft“ zeigt die Version der App.

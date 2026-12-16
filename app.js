@@ -22,7 +22,12 @@
     wakeLock: null,
     settings: { smooth: 2, invLong: false, invLat: false },
     beepArmed: true,        // Piepton bereit (Hysterese)
-    beepCount: 0            // Anzahl ausgelöster Pieptöne (auch für Tests)
+    beepCount: 0,           // Anzahl ausgelöster Pieptöne (auch für Tests)
+    autoCalOnData: false,   // nach Start automatisch kalibrieren, sobald Sensordaten kommen
+    poseSince: 0,           // seit wann die Lage deutlich von der Kalibrierung abweicht
+    poseHint: false,
+    gravFilt: null,         // langsam geglätteter Rohvektor (für Lageprüfung)
+    reorientTimer: null
   };
   let audioCtx = null;
   let beepEnd = 0;          // Zeitpunkt (Audio-Uhr), bis zu dem ein Piepton läuft
@@ -46,16 +51,14 @@
       if (typeof s.smooth === 'number') state.settings.smooth = s.smooth;
       state.settings.invLong = !!s.invLong;
       state.settings.invLat = !!s.invLat;
-      const c = JSON.parse(localStorage.getItem('gkraft.calib') || 'null');
-      if (c && c.up && c.fwd && c.right) state.calib = c;
+      // Gespeicherte Kalibrierung wird bewusst NICHT übernommen: beim Start wird neu kalibriert.
+      localStorage.removeItem('gkraft.calib');
     } catch (e) { /* ignorieren */ }
   }
   function saveSettings() {
     try { localStorage.setItem('gkraft.settings', JSON.stringify(state.settings)); } catch (e) {}
   }
-  function saveCalib() {
-    try { localStorage.setItem('gkraft.calib', JSON.stringify(state.calib)); } catch (e) {}
-  }
+  function saveCalib() { /* nicht mehr gespeichert */ }
 
   function setStatus(text, cls) {
     const el = $('status');
@@ -124,10 +127,12 @@
     return { up, fwd, right, gravity: avg.slice() };
   }
 
-  function startCalibration() {
+  function startCalibration(text) {
     if (!state.running) { setStatus('Bitte zuerst Start drücken', 'warn'); return; }
     state.calibrating = { until: performance.now() + 1200, buf: [] };
-    setStatus('Kalibriere … Auto muss stillstehen');
+    state.poseSince = 0;
+    state.poseHint = false;
+    setStatus(typeof text === 'string' ? text : 'Kalibriere … Handy ruhig halten');
   }
 
   function finishCalibration() {
@@ -142,6 +147,9 @@
     state.beepArmed = true;
     saveCalib();
     resetPeaks();
+    state.gravFilt = null;
+    state.trail = [];
+    state.long = 0; state.lat = 0; state.tot = 0;
     setStatus('Kalibriert – bereit', 'ok');
   }
 
@@ -155,7 +163,10 @@
     if (!state.gotEvent) {
       state.gotEvent = true;
       $('overlay').classList.add('hidden');
-      setStatus(state.calib ? 'Gestartet – kalibriert' : 'Gestartet – bitte kalibrieren', state.calib ? 'ok' : '');
+    }
+    if (state.autoCalOnData) {
+      state.autoCalOnData = false;
+      startCalibration('Kalibriere … Handy ruhig halten');
     }
     const v = [a.x, a.y, a.z];
     const now = performance.now();
@@ -198,11 +209,52 @@
     state.trail.push({ x: lt, y: lg, t: now });
     while (state.trail.length && now - state.trail[0].t > 2500) state.trail.shift();
 
+    checkPose(v, lin, now);
+
     if (state.recording) {
       state.rec.push([(now - state.recStart) / 1000, lg, lt, tot]);
       if (state.rec.length % 20 === 0) $('recInfo').textContent = 'Aufzeichnung läuft: ' + state.rec.length + ' Werte';
     }
   }
+
+  // Lageprüfung: Weicht die Richtung der Schwerkraft länger als 3 s um mehr als 15°
+  // von der Kalibrierung ab, während kaum Bewegung herrscht (|Messwert| nahe g), Hinweis zeigen.
+  function checkPose(v, lin, now) {
+    if (!state.gravFilt) state.gravFilt = v.slice();
+    else state.gravFilt = state.gravFilt.map((f, i) => f + 0.05 * (v[i] - f));
+    const gf = state.gravFilt;
+    const n = norm(gf);
+    const calm = Math.abs(norm(v) - norm(state.calib.gravity)) < 0.12 * G;
+    let changed = false;
+    if (calm && n > 1e-6) {
+      const c = dot(gf, state.calib.up) / n;
+      changed = c < Math.cos(15 * Math.PI / 180);
+    }
+    if (changed) {
+      if (!state.poseSince) state.poseSince = now;
+      if (!state.poseHint && now - state.poseSince > 3000) {
+        state.poseHint = true;
+        setStatus('Lage geändert – bitte neu kalibrieren', 'warn');
+      }
+    } else {
+      state.poseSince = 0;
+      if (state.poseHint && calm) {
+        state.poseHint = false;
+        setStatus('Kalibriert – bereit', 'ok');
+      }
+    }
+  }
+
+  // Bildschirm gedreht: nach kurzer Beruhigungszeit automatisch neu kalibrieren
+  function onOrientationChange() {
+    if (!state.running) return;
+    clearTimeout(state.reorientTimer);
+    state.reorientTimer = setTimeout(() => {
+      if (state.running && state.gotEvent) startCalibration('Bildschirm gedreht – kalibriere … Handy ruhig halten');
+    }, 1000);
+  }
+  window.addEventListener('orientationchange', onOrientationChange);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onOrientationChange);
 
   // ---------- Anzeige ----------
   const fmt = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
@@ -365,12 +417,14 @@
     }
     state.running = true;
     state.gotEvent = false;
+    state.autoCalOnData = true;
+    state.calib = null;
     window.removeEventListener('devicemotion', onMotion);
     window.addEventListener('devicemotion', onMotion);
     requestWakeLock();
     $('overlay').classList.add('hidden');
     $('btnStart').textContent = 'Läuft';
-    setStatus(state.calib ? 'Gestartet – kalibriert' : 'Gestartet – bitte kalibrieren', state.calib ? 'ok' : '');
+    setStatus('Gestartet – kalibriere …');
     setTimeout(() => {
       if (!state.gotEvent) {
         showOverlay('Es kommen keine Sensordaten an. Bitte die Seite auf dem Handy in Chrome oder Samsung Internet öffnen (https), nicht in einer eingebetteten Ansicht. Falls ein Energiesparmodus aktiv ist, diesen ausschalten und erneut auf Start tippen.');
@@ -438,7 +492,22 @@
   requestAnimationFrame(draw);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      // Neue Version hat übernommen: einmal neu laden, außer gerade läuft eine Aufzeichnung
+      if (!state.recording) location.reload();
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      }).catch(() => {});
+    });
   }
 
   // Für Tests
