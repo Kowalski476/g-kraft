@@ -18,7 +18,7 @@ Die App läuft im Browser, es muss nichts aus dem Play Store installiert werden.
 1. Handy in die Halterung legen (hochkant oder quer, Bildschirm zum Fahrer). Im Querformat passt alles auf einen Bildschirm.
 2. Bei **stehendem Auto** auf **Start** tippen. Damit werden die Sensoren aktiviert, der Bildschirm bleibt an und die App wechselt nach Möglichkeit ins Vollbild. Die App kalibriert sich dabei automatisch (ca. 1 Sekunde, Handy ruhig halten). Der kleine Knopf links zeigt dann **Stopp**; ein Tippen darauf beendet die Messung.
 3. Wenn das Handy danach anders in der Halterung liegt oder der Bildschirm gedreht wurde, bei stehendem Auto auf **Kalibrieren** tippen. Nach dem Drehen des Bildschirms kalibriert sich die App auch selbst neu. Wenn sich die Lage des Handys deutlich geändert hat, zeigt die App „Lage geändert – bitte neu kalibrieren“ an.
-4. Die Anzeige zeigt den Punkt im G-Kreis (Ringe bei 0,25 / 0,5 / 0,75 / 1,0 g) mit Spur, die großen Werte und die Spitzenwerte.
+4. Die Anzeige zeigt den Punkt im G-Kreis (Ringe bei 0,1 / 0,2 / 0,3 / 0,4 / 0,5 g; der äußere Rand entspricht 0,5 g) mit Spur, die großen Werte und die Spitzenwerte.
 5. **Spitzen zurücksetzen** setzt die Maximalwerte zurück.
 6. Längs bedeutet: Beschleunigen positiv, Bremsen negativ. Quer bedeutet: rechts positiv, links negativ.
 7. **Piepton:** Sobald die Querbeschleunigung (nach links oder rechts) 0,31 g oder mehr erreicht, piept das Handy eine Sekunde lang. Der nächste Piepton kommt erst, wenn die Querbeschleunigung wieder unter 0,26 g gefallen ist. Der Piepton funktioniert erst nach dem Kalibrieren. Die Lautstärke stellst du mit den Lautstärketasten des Handys ein (Medienlautstärke).

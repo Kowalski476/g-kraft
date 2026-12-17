@@ -5,7 +5,7 @@
   // einem alten Zwischenspeicher), Zwischenspeicher leeren und einmal neu laden.
   try {
     const m = document.querySelector('meta[name="app-version"]');
-    if (!m || m.getAttribute('content') !== 'v7') {
+    if (!m || m.getAttribute('content') !== 'v8') {
       let tried = false;
       try { tried = sessionStorage.getItem('gkraft.reload') === '1'; } catch (e) {}
       if (!tried) {
@@ -21,7 +21,7 @@
   } catch (e) { /* weiter */ }
   const G = 9.80665;
   const $ = (id) => document.getElementById(id);
-  const VERSION = 'v7';
+  const VERSION = 'v8';
   const TAU = [0, 0.08, 0.2, 0.45]; // Glättung: Aus, Leicht, Mittel, Stark (Zeitkonstante in s)
 
   const state = {
@@ -284,10 +284,8 @@
   // ---------- Anzeige ----------
   const fmt = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
   function updateNumbers() {
-    $('vLong').textContent = fmt(state.long);
     $('vLat').textContent = fmt(state.lat);
     $('vTot').textContent = fmt(state.tot);
-    $('sLong').textContent = state.long > 0.03 ? 'g Beschleunigen' : state.long < -0.03 ? 'g Bremsen' : 'g';
     $('sLat').textContent = state.lat > 0.03 ? 'g rechts' : state.lat < -0.03 ? 'g links' : 'g';
     const p = state.peaks;
     $('pAcc').textContent = fmt(p.acc) + ' g';
@@ -318,7 +316,7 @@
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = size / 2, cy = size / 2;
-    const maxG = 1.25;
+    const maxG = 0.5; // äußerer Rand der Scheibe = 0,5 g
     const R = size / 2 - 22;
     const k = R / maxG;
     ctx.clearRect(0, 0, size, size);
@@ -331,9 +329,9 @@
 
     // Ringe
     ctx.font = Math.round(size / 32) + 'px system-ui, sans-serif';
-    [0.25, 0.5, 0.75, 1.0].forEach((g) => {
-      ctx.strokeStyle = g === 1.0 ? '#4a5a6c' : '#2f3b49';
-      ctx.lineWidth = g === 1.0 ? 2 : 1;
+    [0.1, 0.2, 0.3, 0.4, 0.5].forEach((g) => {
+      ctx.strokeStyle = g === 0.5 ? '#4a5a6c' : '#2f3b49';
+      ctx.lineWidth = g === 0.5 ? 2 : 1;
       ctx.beginPath(); ctx.arc(cx, cy, g * k, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#6b7a8a';
       ctx.fillText(g.toFixed(2).replace('.', ','), cx + 3, cy - g * k - 3);

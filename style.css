@@ -158,3 +158,13 @@ main{padding-top:6px}
   .controls #btnCsv{grid-column:1}
   .speed{grid-column:2;grid-row:3;display:flex;flex-direction:column;justify-content:center}
 }
+
+/* ===== v8: Scheibe bis 0,5 g; großer Kalibrieren-Knopf anstelle der Längs-Anzeige ===== */
+button.calbtn{font-family:inherit;color:var(--fg);cursor:pointer;border:1px solid var(--acc);background:#7a4d00;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(1.1rem,4.5vw,1.6rem);min-height:calc(0.8rem + 2.53rem + 0.75rem + 12px)}
+button.calbtn:active{filter:brightness(1.3)}
+#btnCal.calbtn{grid-column:1;grid-row:1} /* ID-Regeln für den alten kleinen Knopf überschreiben */
+@media (orientation:landscape){
+  button.calbtn{font-size:clamp(1rem,4.5vh,1.6rem);min-height:0;padding:3px 4px}
+  #btnRec{grid-column:1;grid-row:5}
+  #btnCsv{grid-column:1;grid-row:6}
+}

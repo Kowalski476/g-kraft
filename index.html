@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
-<meta name="app-version" content="v7">
+<meta name="app-version" content="v8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>G-Kraft-Messer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="app">
@@ -22,7 +22,7 @@
 
     <section class="panel">
       <div class="values">
-        <div class="val v-long"><div class="lbl">Längs</div><div class="num" id="vLong">0.00</div><div class="sub" id="sLong">g</div></div>
+        <button id="btnCal" class="val v-long calbtn" type="button">Kalibrieren</button>
         <div class="val v-lat"><div class="lbl">Quer</div><div class="num" id="vLat">0.00</div><div class="sub" id="sLat">g</div></div>
         <div class="val v-tot"><div class="lbl">Gesamt</div><div class="num" id="vTot">0.00</div><div class="sub">g</div></div>
       </div>
@@ -37,7 +37,6 @@
 
       <div class="controls">
         <button id="btnStart" class="btn primary startbtn">Start</button>
-        <button id="btnCal" class="btn accent">Kalibrieren</button>
         <button id="btnReset" class="btn">Spitzen zurücksetzen</button>
         <button id="btnRec" class="btn">Aufzeichnung starten</button>
         <button id="btnCsv" class="btn" disabled>CSV exportieren</button>
@@ -56,7 +55,7 @@
     </div>
   </div>
 </div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script>
 /* Schutz gegen gemischte Versionen (z. B. alte Seite mit neuer Programmdatei oder umgekehrt). */
 (function () {
